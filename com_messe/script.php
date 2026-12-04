@@ -55,6 +55,7 @@ class Com_MesseInstallerScript
             $prefix . 'messe_orari',
             $prefix . 'messe_periodi',
             $prefix . 'messe_settimana_santa',
+            $prefix . 'messe_note',
             $prefix . 'messe_chiese',
         ];
 
@@ -171,6 +172,26 @@ class Com_MesseInstallerScript
                 $db->execute();
             } catch (\Exception $e) {
                 Log::add('com_messe: errore tabella settimana santa: ' . $e->getMessage(), Log::WARNING, 'com_messe');
+            }
+        }
+
+        // 2c. Crea tabella note/avvisi per data se non esiste
+        $tableNote = $prefix . 'messe_note';
+        if (!in_array($tableNote, $tables)) {
+            try {
+                $db->setQuery("CREATE TABLE IF NOT EXISTS `{$tableNote}` (
+                    `id`          INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+                    `chiesa_id`   INT(11) UNSIGNED NOT NULL,
+                    `data_inizio` DATE NOT NULL,
+                    `data_fine`   DATE DEFAULT NULL,
+                    `testo`       TEXT NOT NULL,
+                    `published`   TINYINT(1) NOT NULL DEFAULT 1,
+                    PRIMARY KEY (`id`),
+                    KEY `idx_chiesa_data` (`chiesa_id`, `data_inizio`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+                $db->execute();
+            } catch (\Exception $e) {
+                Log::add('com_messe: errore tabella note: ' . $e->getMessage(), Log::WARNING, 'com_messe');
             }
         }
 

@@ -1,0 +1,13 @@
+-- Gestione Orari Messe by Gioacchino Cipriano
+-- Update 1.3.37 (com_messe) / 1.1.18 (mod_messe):
+-- 1) Rito ambrosiano: il 7 dicembre (Sant'Ambrogio) non è più trattato come
+--    giorno festivo; è un giorno feriale e, essendo vigilia dell'Immacolata,
+--    mostra la messa prefestiva.
+-- 2) Nei giorni prefestivi (vigilia di una solennità) restano ora visibili
+--    anche le messe feriali del mattino: prima comparivano solo le
+--    prefestive, quindi la "Prossima Santa Messa" saltava le messe del
+--    mattino dello stesso giorno.
+-- 3) Se la prefestiva non va mostrata (giorno oltre la finestra delle
+--    prefestive, oppure modalità "nessuna messa prefestiva") il giorno resta
+--    un normale giorno feriale invece di sparire dall'elenco.
+SELECT 1;

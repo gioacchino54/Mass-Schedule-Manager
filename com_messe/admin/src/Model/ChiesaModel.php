@@ -85,8 +85,17 @@ class ChiesaModel extends BaseDatabaseModel
                 ->order("FIELD(giorno_riferimento,'palme','lunedi_santo','martedi_santo','mercoledi_santo','giovedi_santo','venerdi_santo','sabato_santo') ASC, ora ASC");
             $db->setQuery($query);
             $item->settimanaSanta = $db->loadObjectList();
+
+            $query = $db->getQuery(true)
+                ->select('*')
+                ->from($db->quoteName('#__messe_note'))
+                ->where($db->quoteName('chiesa_id') . ' = ' . $pk)
+                ->order('data_inizio ASC, id ASC');
+            $db->setQuery($query);
+            $item->note = $db->loadObjectList();
         } else {
             $item->settimanaSanta = [];
+            $item->note = [];
         }
 
         return $item;
@@ -211,11 +220,19 @@ class ChiesaModel extends BaseDatabaseModel
                         $oa = [];
                         foreach ($p['orari_nuovi'] as $o) {
                             if (!isset($o['h'])) continue;
+                            // Validazione coerente con gli altri campi: ora 0-23,
+                            // minuti 0-59, giorni 0-6, etichetta senza tag HTML.
+                            $giorniOa = !empty($o['giorni'])
+                                ? array_values(array_unique(array_filter(
+                                    array_map('intval', (array) $o['giorni']),
+                                    fn($g) => $g >= 0 && $g <= 6
+                                )))
+                                : [];
                             $oa[] = [
-                                'h'      => (int) $o['h'],
-                                'm'      => (int) ($o['m'] ?? 0),
-                                'label'  => trim($o['label'] ?? ''),
-                                'giorni' => !empty($o['giorni']) ? array_map('intval', (array)$o['giorni']) : null,
+                                'h'      => min(23, max(0, (int) $o['h'])),
+                                'm'      => min(59, max(0, (int) ($o['m'] ?? 0))),
+                                'label'  => strip_tags(trim($o['label'] ?? '')),
+                                'giorni' => !empty($giorniOa) ? $giorniOa : null,
                             ];
                         }
                         $orariNuovi = !empty($oa) ? json_encode($oa) : null;
@@ -223,7 +240,7 @@ class ChiesaModel extends BaseDatabaseModel
 
                     $r = (object) [
                         'chiesa_id'   => $id,
-                        'nome'        => trim($p['nome']),
+                        'nome'        => strip_tags(trim($p['nome'])),
                         'tipo_data'   => in_array($p['tipo_data'] ?? '', ['date','mesi']) ? $p['tipo_data'] : 'mesi',
                         'data_inizio' => ($p['tipo_data'] ?? '') === 'date' ? substr(trim($p['data_inizio'] ?? ''), 0, 5) : null,
                         'data_fine'   => ($p['tipo_data'] ?? '') === 'date' ? substr(trim($p['data_fine'] ?? ''), 0, 5) : null,
@@ -267,6 +284,34 @@ class ChiesaModel extends BaseDatabaseModel
                 }
             }
 
+            // --- Salva Note/avvisi per data ---
+            $db->setQuery(
+                $db->getQuery(true)
+                    ->delete($db->quoteName('#__messe_note'))
+                    ->where($db->quoteName('chiesa_id') . ' = ' . $id)
+            )->execute();
+
+            if (!empty($data['note'])) {
+                foreach ($data['note'] as $n) {
+                    $testo  = strip_tags(trim($n['testo'] ?? ''));
+                    $inizio = self::validaData($n['data_inizio'] ?? '');
+                    if ($testo === '' || $inizio === null) continue;
+
+                    $fine = self::validaData($n['data_fine'] ?? '');
+                    if ($fine !== null && $fine <= $inizio) $fine = null;
+
+                    // insertObject() riceve l'oggetto per riferimento: serve una variabile
+                    $r = (object) [
+                        'chiesa_id'   => $id,
+                        'data_inizio' => $inizio,
+                        'data_fine'   => $fine,
+                        'testo'       => mb_substr($testo, 0, 2000),
+                        'published'   => !empty($n['published']) ? 1 : 0,
+                    ];
+                    $db->insertObject('#__messe_note', $r);
+                }
+            }
+
             $db->transactionCommit();
             return true;
 
@@ -275,6 +320,14 @@ class ChiesaModel extends BaseDatabaseModel
             $this->setError($e->getMessage());
             return false;
         }
+    }
+
+    /** Valida una data AAAA-MM-GG reale; restituisce la stringa o null. */
+    private static function validaData($v): ?string
+    {
+        $v = trim((string) $v);
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) return null;
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $v : null;
     }
 
     protected function populateState()

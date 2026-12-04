@@ -27,6 +27,11 @@ if (!$chiesa) {
 // Test mode
 $testMode = (bool) $params->get('test_mode', 0);
 $testDate = $params->get('test_date', '');
+
+// Vedi HtmlView.php in com_messe per la spiegazione completa: il fuso
+// va impostato qui, prima di strtotime(), non solo dentro l'helper.
+date_default_timezone_set('Europe/Rome');
+
 $now      = ($testMode && !empty($testDate))
     ? (int) strtotime($testDate)
     : time();

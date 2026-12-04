@@ -49,10 +49,11 @@ class MesseHelper
             '12-26' => Text::_('COM_MESSE_SOL_12_26'),
         ];
 
+        // Rito ambrosiano: il 7 dicembre (Sant'Ambrogio) NON è un giorno
+        // festivo ai fini dell'orario delle messe — è un giorno feriale (e,
+        // essendo vigilia dell'Immacolata, prefestivo).
         if ($rito === 'ambrosiano') {
-            return array_merge($comuni, [
-                '12-07' => Text::_('COM_MESSE_SOL_12_07'),
-            ]);
+            return $comuni;
         }
 
         return array_merge($comuni, [
@@ -82,6 +83,10 @@ class MesseHelper
 
         if ($rito === 'ambrosiano') {
             $feste[date('m-d', strtotime('+7 days', $pasqua))] = Text::_('COM_MESSE_FESTA_DOMENICA_ALBIS');
+        } else {
+            // Rito romano: domeniche con una celebrazione propria
+            $feste[date('m-d', strtotime('+7 days', $pasqua))]  = Text::_('COM_MESSE_FESTA_DIVINA_MISERICORDIA');
+            $feste[date('m-d', strtotime('+56 days', $pasqua))] = Text::_('COM_MESSE_FESTA_TRINITA');
         }
 
         return $feste;
@@ -112,6 +117,12 @@ class MesseHelper
             $domeniche[date('m-d', $data)] = Text::_($chiave);
         }
 
+        // Rito romano: Cristo Re è la domenica che precede la I di Avvento
+        if ($rito !== 'ambrosiano') {
+            $cristoRe = strtotime('-28 days', $ultimaDomenica);
+            $domeniche[date('m-d', $cristoRe)] = Text::_('COM_MESSE_FESTA_CRISTO_RE');
+        }
+
         return $domeniche;
     }
 
@@ -138,6 +149,55 @@ class MesseHelper
         }
 
         return $domeniche;
+    }
+
+    /**
+     * Note/avvisi per data. Una nota compare dalla domenica della settimana
+     * (domenica-sabato) che contiene la sua prima data e resta visibile fino
+     * all'ultima messa dell'ultimo giorno indicato (se quel giorno non ci
+     * sono messe in elenco, fino alle 23:59). Dopo la scadenza non viene più
+     * restituita. Usa strtotime("-N days") per essere sicuro rispetto al
+     * cambio dell'ora legale.
+     */
+    public static function getNoteAttive(array $note, int $now, array $elencoMesse): array
+    {
+        $attive = [];
+
+        foreach ($note as $n) {
+            $tsInizio = strtotime($n->data_inizio . ' 00:00:00');
+            if ($tsInizio === false) continue;
+
+            $dataFine = !empty($n->data_fine) ? $n->data_fine : $n->data_inizio;
+            $tsFine   = strtotime($dataFine . ' 00:00:00');
+            if ($tsFine === false || $tsFine < $tsInizio) {
+                $tsFine = $tsInizio;
+            }
+
+            $inizioVisibilita = strtotime('-' . (int) date('w', $tsInizio) . ' days', $tsInizio);
+
+            $ymdFine  = date('Y-m-d', $tsFine);
+            $scadenza = null;
+            foreach ($elencoMesse as $m) {
+                if (date('Y-m-d', $m['ts']) === $ymdFine && ($scadenza === null || $m['ts'] > $scadenza)) {
+                    $scadenza = $m['ts'];
+                }
+            }
+            if ($scadenza === null) {
+                $scadenza = strtotime($ymdFine . ' 23:59:59');
+            }
+
+            if ($now >= $inizioVisibilita && $now <= $scadenza) {
+                $attive[] = [
+                    'testo'     => (string) $n->testo,
+                    'ts_inizio' => $tsInizio,
+                    'ts_fine'   => $tsFine,
+                ];
+            }
+        }
+
+        usort($attive, fn($a, $b) => $a['ts_inizio'] <=> $b['ts_inizio']);
+
+        return $attive;
     }
 
     public static function getGiorni(): array
@@ -245,6 +305,14 @@ class MesseHelper
             $mdCeneri    = date('m-d', strtotime('-46 days', $pasqua));
             $nomeCeneri  = Text::_('COM_MESSE_MERCOLEDI_CENERI');
         }
+
+        // Etichette informative di singoli giorni: NON cambiano il tipo di
+        // orario del giorno. Le Ceneri e, solo nel rito ambrosiano, il 7
+        // dicembre (Sant'Ambrogio), che non è un giorno festivo.
+        $etichetteGiorno = [$mdCeneri => $nomeCeneri];
+        if ($rito === 'ambrosiano') {
+            $etichetteGiorno['12-07'] = Text::_('COM_MESSE_SOL_12_07');
+        }
         $giorniNomi     = self::getGiorni();
         $vigiliaKey     = date('m-d', strtotime('-1 days', $pasqua));
 
@@ -322,7 +390,7 @@ class MesseHelper
             $md               = date('m-d', $giorno);
             $ymd              = date('Y-m-d', $giorno);
             $w                = (int) date('w', $giorno);
-            $nomeCelebrazione = ($md === $mdCeneri) ? $nomeCeneri : null;
+            $nomeCelebrazione = $etichetteGiorno[$md] ?? null;
 
             // Unifica eccezioni puntuali (data fissa gg-mm) e riti di
             // Settimana Santa (data calcolata dalla Pasqua) in un unico
@@ -331,6 +399,7 @@ class MesseHelper
             if (isset($eccezioni[$md]))            $eventiSpeciali = array_merge($eventiSpeciali, $eccezioni[$md]);
             if (isset($settimanaSantaByDate[$ymd])) $eventiSpeciali = array_merge($eventiSpeciali, $settimanaSantaByDate[$ymd]);
 
+            $bypassPrefestivo = false;
             if (!empty($eventiSpeciali)) {
                 if ($i <= $windowSpeciali) {
                     foreach ($eventiSpeciali as $ec) {
@@ -374,16 +443,15 @@ class MesseHelper
                     continue;
                 }
 
-                // Il giorno ha solo eventi speciali "aggiuntivi": mostra
-                // l'orario NORMALE del giorno della settimana
-                // (feriale/vigilia/festivo in base al giorno), bypassando
-                // il rilevamento automatico di solennità/prefestivo.
-                $tipo = match (true) {
-                    $w === 0 => 'festivo',
-                    $w === 6 => 'vigilia',
-                    default  => 'feriale',
-                };
-            } elseif (isset($solennitaFisse[$md]) || isset($festeMobili[$md])) {
+                // Il giorno ha solo eventi speciali "aggiuntivi": l'orario normale
+                // del giorno resta valido e il tipo e il nome del giorno vengono
+                // decisi come sempre (domenica, sabato, solennità...). Si evita
+                // solo che un giorno feriale diventi "prefestivo" in automatico,
+                // perché la celebrazione speciale è già gestita a mano.
+                $bypassPrefestivo = true;
+            }
+
+            if (isset($solennitaFisse[$md]) || isset($festeMobili[$md])) {
                 $nomeCelebrazione = $solennitaFisse[$md] ?? $festeMobili[$md];
                 // Se la solennità cade proprio di sabato, l'orario da usare
                 // per quella sera dipende dall'opzione configurata sulla
@@ -412,11 +480,70 @@ class MesseHelper
                     }
                 }
 
-                $tipo = $isDomaniF ? 'prefestivo' : 'feriale';
+                $tipo = ($isDomaniF && !$bypassPrefestivo) ? 'prefestivo' : 'feriale';
             }
 
-            if ($tipo === 'prefestivo' && $i > $windowPrefestivo) continue;
+            // La prefestiva non va mostrata se il giorno è oltre la finestra delle
+            // prefestive o se la chiesa non ha messa prefestiva ("nessuna"): in
+            // quel caso il giorno resta un normale giorno feriale, con le sue
+            // messe feriali, invece di sparire dall'elenco.
+            if ($tipo === 'prefestivo' && ($i > $windowPrefestivo || $modalitaPrefestiva === 'nessuna')) {
+                $tipo = 'feriale';
+                if ($i > $windowStandard) continue;
+            }
             if (!in_array($tipo, ['prefestivo', 'particolare']) && $i > $windowStandard) continue;
+
+            // Messe feriali assegnate esplicitamente al sabato. Il sabato è
+            // sempre di tipo "vigilia", quindi gli orari feriali non venivano
+            // mai considerati, anche se nel campo "Giorni" era indicato il
+            // sabato (6). Ora, in un sabato normale (senza solennità), le
+            // messe feriali con il 6 tra i giorni vengono aggiunte come messe
+            // FERIALI (non vigiliari) e seguono i periodi stagionali del
+            // feriale (sopprimi / sostituisci).
+            if ($tipo === 'vigilia' && $w === 6 && $nomeCelebrazione === null) {
+                $voci       = [];
+                $periodiSab = $chiesa->periodi ?? [];
+                $periodoSab = !empty($periodiSab) ? self::getPeriodoAttivo($periodiSab, $giorno, 'feriale') : null;
+
+                if ($periodoSab && $periodoSab->azione === 'sopprimi') {
+                    // periodo che sopprime il feriale: nessuna messa feriale di sabato
+                } elseif ($periodoSab && $periodoSab->azione === 'sostituisci' && !empty($periodoSab->orari_nuovi)) {
+                    foreach (json_decode($periodoSab->orari_nuovi, true) ?? [] as $oa) {
+                        $gg = array_map('intval', (array) ($oa['giorni'] ?? []));
+                        if (in_array(6, $gg, true)) {
+                            $voci[] = [
+                                'h'      => (int) ($oa['h'] ?? 0),
+                                'm'      => (int) ($oa['m'] ?? 0),
+                                'label'  => ($oa['label'] ?? null) . ' (' . $periodoSab->nome . ')',
+                                'giorni' => null,
+                            ];
+                        }
+                    }
+                } else {
+                    foreach ($orari['feriale'] as $of) {
+                        if (!empty($of['giorni']) && in_array(6, $of['giorni'], true)) {
+                            $voci[] = $of;
+                        }
+                    }
+                }
+
+                foreach ($voci as $o) {
+                    $ts = mktime((int) $o['h'], (int) $o['m'], 0,
+                        (int) date('m', $giorno),
+                        (int) date('d', $giorno),
+                        (int) date('Y', $giorno)
+                    );
+                    $elencoMesse[] = [
+                        'ts'           => $ts,
+                        'tipo'         => 'feriale',
+                        'nome'         => null,
+                        'label'        => $o['label'] ?? null,
+                        'luogo'        => null,
+                        'giorno_label' => $giorniNomi[$w],
+                        'giorni'       => $o['giorni'] ?? null,
+                    ];
+                }
+            }
 
             // Determina quale gruppo di orari usare per il giorno prefestivo
             // in base alla modalità configurata per la chiesa.
@@ -567,6 +694,66 @@ class MesseHelper
                     $luogoPross = null;
                 }
             }
+
+            // Giorno prefestivo mostrato: oltre alla messa prefestiva restano le
+            // altre messe feriali del giorno (es. quelle del mattino), che prima
+            // sparivano dall'elenco e dalla "prossima messa". Restano escluse la
+            // messa già mostrata come prefestiva e, nelle modalità "vigiliare" e
+            // "dedicato", le messe feriali della fascia serale, che la prefestiva
+            // sostituisce.
+            if ($tipo === 'prefestivo') {
+                $vociFer    = [];
+                $periodiFer = $chiesa->periodi ?? [];
+                $periodoFer = !empty($periodiFer) ? self::getPeriodoAttivo($periodiFer, $giorno, 'feriale') : null;
+
+                if ($periodoFer && $periodoFer->azione === 'sopprimi') {
+                    // periodo che sopprime il feriale: nessuna messa feriale
+                } elseif ($periodoFer && $periodoFer->azione === 'sostituisci' && !empty($periodoFer->orari_nuovi)) {
+                    foreach (json_decode($periodoFer->orari_nuovi, true) ?? [] as $oa) {
+                        $gg = array_map('intval', (array) ($oa['giorni'] ?? []));
+                        if (!empty($gg) && !in_array($w, $gg, true)) continue;
+                        $vociFer[] = [
+                            'h'      => (int) ($oa['h'] ?? 0),
+                            'm'      => (int) ($oa['m'] ?? 0),
+                            'label'  => ($oa['label'] ?? null) . ' (' . $periodoFer->nome . ')',
+                            'giorni' => null,
+                        ];
+                    }
+                } else {
+                    foreach ($orari['feriale'] as $of) {
+                        if (!empty($of['giorni']) && !in_array($w, $of['giorni'])) continue;
+                        $vociFer[] = $of;
+                    }
+                }
+
+                $giaPrefestive = [];
+                foreach ($elencoMesse as $em) {
+                    if ($em['tipo'] === 'prefestivo' && date('Y-m-d', $em['ts']) === $ymd) {
+                        $giaPrefestive[$em['ts']] = true;
+                    }
+                }
+
+                foreach ($vociFer as $o) {
+                    $ts = mktime((int) $o['h'], (int) $o['m'], 0,
+                        (int) date('m', $giorno),
+                        (int) date('d', $giorno),
+                        (int) date('Y', $giorno)
+                    );
+                    if (isset($giaPrefestive[$ts])) continue;
+                    if ($modalitaPrefestiva !== 'feriale_serale' && $usaSogliaOrariaPrefestiva
+                        && (int) $o['h'] >= $oraPrefestivo && (int) $o['h'] <= $oraPrefestivoMax) continue;
+
+                    $elencoMesse[] = [
+                        'ts'           => $ts,
+                        'tipo'         => 'feriale',
+                        'nome'         => $nomeCelebrazione,
+                        'label'        => $o['label'] ?? null,
+                        'luogo'        => null,
+                        'giorno_label' => $giorniNomi[$w],
+                        'giorni'       => $o['giorni'] ?? null,
+                    ];
+                }
+            }
         }
 
         usort($elencoMesse, fn($a, $b) => $a['ts'] <=> $b['ts']);
@@ -595,6 +782,7 @@ class MesseHelper
             ] : null,
             'elenco'  => $elencoMesse,
             'giorni'  => $giorniNomi,
+            'note'    => self::getNoteAttive($chiesa->note ?? [], $now, $elencoMesse),
         ];
     }
 

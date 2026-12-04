@@ -38,6 +38,15 @@ class HtmlView extends BaseHtmlView
 
         $this->testMode = (bool) $this->params->get('test_mode', 0);
         $this->testDate = $this->params->get('test_date', '');
+
+        // Imposta esplicitamente il fuso orario PRIMA di interpretare la
+        // data di test: se non lo si fa qui, strtotime() userebbe il fuso
+        // di default di PHP (spesso UTC), causando uno scarto di ore
+        // rispetto all'orario italiano una volta visualizzato (il calcolo
+        // liturgico in MesseHelper imposta Europe/Rome solo al suo interno,
+        // troppo tardi per questo parsing).
+        date_default_timezone_set('Europe/Rome');
+
         $this->now      = ($this->testMode && !empty($this->testDate))
             ? (int) strtotime($this->testDate)
             : time();

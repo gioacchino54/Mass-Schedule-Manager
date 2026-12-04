@@ -55,14 +55,14 @@ HTMLHelper::_('bootstrap.tooltip', '.hasTooltip');
                         <span class="badge" style="
                                 border:1px solid #0dcaf0;
                                 color:#06748b;
-                                background:rgba(13,202,240,0.1);
+                                background:#e7fafe;
                                 font-weight:600;
                             "><?= Text::_('COM_MESSE_RITO_AMBROSIANO') ?></span>
                     <?php else : ?>
                         <span class="badge" style="
                                 border:1px solid #6c757d;
                                 color:#495057;
-                                background:rgba(108,117,125,0.1);
+                                background:#f0f1f2;
                                 font-weight:600;
                             "><?= Text::_('COM_MESSE_RITO_ROMANO') ?></span>
                     <?php endif; ?>

@@ -1,0 +1,11 @@
+-- Gestione Orari Messe by Gioacchino Cipriano
+-- Update 1.3.31 (com_messe) / 1.1.14 (mod_messe) — Fix modalità Test:
+-- la data/ora di test veniva interpretata con strtotime() PRIMA che il
+-- fuso orario venisse impostato su Europe/Rome (quell'impostazione
+-- avveniva solo dentro MesseHelper::calcolaOrari(), troppo tardi). A
+-- seconda del fuso di default del server, questo poteva causare uno
+-- scarto di ore tra l'orario di test inserito e quello effettivamente
+-- visualizzato (es. inserendo 9:20 veniva mostrato 11:20). Il fuso
+-- orario viene ora impostato esplicitamente PRIMA del parsing, sia
+-- nella voce di menu del componente sia nel modulo.
+SELECT 1;

@@ -63,6 +63,7 @@ class ChiesaController extends BaseController
             'eccezioni'   => $this->sanitizeEccezioni($data['eccezioni'] ?? []),
             'periodi'     => $this->sanitizePeriodi($data['periodi'] ?? []),
             'settimana_santa' => $this->sanitizeSettimanaSanta($data['settimana_santa'] ?? []),
+            'note'        => $this->sanitizeNote($data['note'] ?? []),
         ];
     }
 
@@ -128,6 +129,35 @@ class ChiesaController extends BaseController
                 'luogo'    => strip_tags(trim($s['luogo'] ?? '')),
                 'modalita' => in_array($s['modalita'] ?? '', ['sostituisci', 'aggiungi'])
                                 ? $s['modalita'] : 'aggiungi',
+            ];
+        }
+
+        return $result;
+    }
+
+    private function sanitizeNote(array $righe): array
+    {
+        $result = [];
+
+        $valida = function ($v): ?string {
+            $v = trim((string) $v);
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) return null;
+            return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $v : null;
+        };
+
+        foreach ($righe as $idx => $n) {
+            $testo  = strip_tags(trim($n['testo'] ?? ''));
+            $inizio = $valida($n['data_inizio'] ?? '');
+            if ($testo === '' || $inizio === null) continue;
+
+            $fine = $valida($n['data_fine'] ?? '');
+            if ($fine !== null && $fine <= $inizio) $fine = null;
+
+            $result[(int) $idx] = [
+                'data_inizio' => $inizio,
+                'data_fine'   => $fine,
+                'testo'       => mb_substr($testo, 0, 2000),
+                'published'   => !empty($n['published']) ? 1 : 0,
             ];
         }
 

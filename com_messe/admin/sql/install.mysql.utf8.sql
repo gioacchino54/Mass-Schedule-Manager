@@ -77,3 +77,14 @@ CREATE TABLE IF NOT EXISTS `#__messe_settimana_santa` (
     PRIMARY KEY (`id`),
     KEY `idx_chiesa_giorno` (`chiesa_id`, `giorno_riferimento`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__messe_note` (
+    `id`          INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+    `chiesa_id`   INT(11) UNSIGNED NOT NULL,
+    `data_inizio` DATE NOT NULL,
+    `data_fine`   DATE DEFAULT NULL,
+    `testo`       TEXT NOT NULL,
+    `published`   TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`id`),
+    KEY `idx_chiesa_data` (`chiesa_id`, `data_inizio`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

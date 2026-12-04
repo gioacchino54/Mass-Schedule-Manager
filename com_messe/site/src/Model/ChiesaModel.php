@@ -64,6 +64,16 @@ class ChiesaModel extends BaseDatabaseModel
         $db->setQuery($query);
         $chiesa->settimanaSanta = $db->loadObjectList();
 
+        // Note/avvisi per data (solo quelle pubblicate)
+        $query = $db->getQuery(true)
+            ->select('*')
+            ->from($db->quoteName('#__messe_note'))
+            ->where($db->quoteName('chiesa_id') . ' = ' . $id)
+            ->where($db->quoteName('published') . ' = 1')
+            ->order('data_inizio ASC, id ASC');
+        $db->setQuery($query);
+        $chiesa->note = $db->loadObjectList();
+
         return $chiesa;
     }
 

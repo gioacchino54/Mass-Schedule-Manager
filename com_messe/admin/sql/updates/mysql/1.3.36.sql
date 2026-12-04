@@ -1,0 +1,11 @@
+-- Gestione Orari Messe by Gioacchino Cipriano
+-- Update 1.3.36 (com_messe) / 1.1.17 (mod_messe) — Fix: in un giorno con una
+-- celebrazione speciale in modalità "Aggiungi" il tipo del giorno veniva
+-- deciso solo dal giorno della settimana. Conseguenze: una domenica perdeva
+-- il nome (es. "II Domenica di Avvento") e una solennità infrasettimanale
+-- (es. Natale di giovedì) mostrava gli orari feriali invece di quelli
+-- festivi. Ora tipo e nome del giorno sono decisi come sempre e la modalità
+-- "Aggiungi" esclude soltanto la prefestiva automatica (caso 24 dicembre).
+-- Nuove etichette per il rito romano: Cristo Re, Santissima Trinità,
+-- II Domenica di Pasqua (Divina Misericordia).
+SELECT 1;

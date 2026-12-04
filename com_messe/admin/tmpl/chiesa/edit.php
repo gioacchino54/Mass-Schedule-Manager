@@ -362,6 +362,65 @@ Factory::getApplication()->getDocument()->addScriptDeclaration('
         </div>
     </div>
 
+    <!-- NOTE / AVVISI PER DATA -->
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-bold">📢 <?= Text::_('COM_MESSE_NOTE_SEZIONE') ?></span>
+            <button type="button" class="btn btn-sm btn-success" onclick="aggiungiNota()">
+                <?= Text::_('COM_MESSE_BTN_AGGIUNGI_NOTA') ?>
+            </button>
+        </div>
+        <div class="card-body p-2">
+            <p class="text-muted small mb-2"><?= Text::_('COM_MESSE_NOTE_HELP') ?></p>
+            <div id="note-lista">
+                <?php $oggiNote = HTMLHelper::_('date', 'now', 'Y-m-d'); ?>
+                <?php foreach ($item->note ?? [] as $idx => $n) :
+                    $scadenzaNota = !empty($n->data_fine) ? $n->data_fine : $n->data_inizio;
+                    $notaScaduta  = ($scadenzaNota < $oggiNote);
+                ?>
+                <div class="row g-2 mb-2 align-items-start nota-row">
+                    <div class="col-md-2">
+                        <label class="form-label form-label-sm"><?= Text::_('COM_MESSE_CAMPO_NOTA_DATA') ?></label>
+                        <input type="date" class="form-control form-control-sm"
+                               name="jform[note][<?= $idx ?>][data_inizio]"
+                               value="<?= $this->escape($n->data_inizio) ?>" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label form-label-sm"><?= Text::_('COM_MESSE_CAMPO_NOTA_DATA_FINE') ?></label>
+                        <input type="date" class="form-control form-control-sm"
+                               name="jform[note][<?= $idx ?>][data_fine]"
+                               value="<?= $this->escape($n->data_fine ?? '') ?>" />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label form-label-sm"><?= Text::_('COM_MESSE_CAMPO_NOTA_TESTO') ?></label>
+                        <textarea class="form-control form-control-sm" rows="2" maxlength="2000"
+                                  name="jform[note][<?= $idx ?>][testo]"><?= $this->escape($n->testo) ?></textarea>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-check mt-4">
+                            <input type="hidden" name="jform[note][<?= $idx ?>][published]" value="0" />
+                            <input class="form-check-input" type="checkbox" id="nota-pub-<?= $idx ?>"
+                                   name="jform[note][<?= $idx ?>][published]" value="1"
+                                   <?= !empty($n->published) ? 'checked' : '' ?> />
+                            <label class="form-check-label" for="nota-pub-<?= $idx ?>"><?= Text::_('COM_MESSE_CAMPO_NOTA_PUBBLICATA') ?></label>
+                        </div>
+                        <?php if ($notaScaduta) : ?>
+                            <span class="badge mt-1" style="border:1px solid #6c757d;color:#495057;background:#f0f1f2;font-weight:600;">
+                                <?= Text::_('COM_MESSE_NOTA_SCADUTA') ?>
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label form-label-sm">&nbsp;</label>
+                        <button type="button" class="btn btn-sm btn-danger w-100"
+                                onclick="this.closest('.nota-row').remove()">✕</button>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+
     <!-- VARIAZIONI STAGIONALI -->
     <div class="card mb-3">
         <div class="card-header d-flex justify-content-between align-items-center">
@@ -517,6 +576,7 @@ let orarioIdx    = { feriale: 9000, vigilia: 9000, festivo: 9000, prefestivo: 90
 let eccezioneIdx = 9000;
 let periodoIdx   = 9000;
 let settimanaSantaIdx = 9000;
+let notaIdx = 9000;
 let orarioSostIdx = 9000;
 
 function aggiungiOrario(tipo) {
@@ -648,6 +708,40 @@ function aggiungiRitoSettimanaSanta() {
         <div class="col-md-1">
             <button type="button" class="btn btn-sm btn-danger w-100"
                     onclick="this.closest('.settimana-santa-row').remove()">✕</button>
+        </div>
+    </div>`);
+}
+
+function aggiungiNota() {
+    const idx = notaIdx++;
+    document.getElementById('note-lista').insertAdjacentHTML('beforeend', `
+    <div class="row g-2 mb-2 align-items-start nota-row">
+        <div class="col-md-2">
+            <label class="form-label form-label-sm">Data</label>
+            <input type="date" class="form-control form-control-sm" name="jform[note][${idx}][data_inizio]" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label form-label-sm">Fino al (opzionale)</label>
+            <input type="date" class="form-control form-control-sm" name="jform[note][${idx}][data_fine]" />
+        </div>
+        <div class="col-md-5">
+            <label class="form-label form-label-sm">Testo dell'avviso</label>
+            <textarea class="form-control form-control-sm" rows="2" maxlength="2000"
+                      name="jform[note][${idx}][testo]"
+                      placeholder="es. Le messe delle ore 11.00 e 17.30 sono sospese."></textarea>
+        </div>
+        <div class="col-md-2">
+            <div class="form-check mt-4">
+                <input type="hidden" name="jform[note][${idx}][published]" value="0" />
+                <input class="form-check-input" type="checkbox" id="nota-pub-${idx}"
+                       name="jform[note][${idx}][published]" value="1" checked />
+                <label class="form-check-label" for="nota-pub-${idx}">Pubblicata</label>
+            </div>
+        </div>
+        <div class="col-md-1">
+            <label class="form-label form-label-sm">&nbsp;</label>
+            <button type="button" class="btn btn-sm btn-danger w-100"
+                    onclick="this.closest('.nota-row').remove()">✕</button>
         </div>
     </div>`);
 }

@@ -2,6 +2,33 @@
 
 Tutte le modifiche rilevanti a `com_messe`, `mod_messe` e al meccanismo di distribuzione/aggiornamento sono documentate in questo file.
 
+## [1.3.39] - com_messe 1.3.38 / mod_messe 1.1.19 / pkg_messe 1.3.39
+- **Rito ambrosiano, 7 dicembre**: Sant'Ambrogio non è più trattato come giorno festivo. È un giorno feriale e, essendo la vigilia dell'Immacolata (8 dicembre, festivo), mostra la messa prefestiva. Il nome "Sant'Ambrogio" resta come semplice etichetta del giorno, solo nel rito ambrosiano e senza cambiare il tipo di orario. Prima il 7 dicembre compariva con gli orari festivi e la prefestiva non veniva presentata.
+- **Giorni prefestivi (vigilia di una solennità)**: oltre alla messa prefestiva restano ora visibili anche le messe feriali non sostituite da essa (es. quelle del mattino). Prima comparivano solo le prefestive, quindi la "Prossima Santa Messa" saltava le messe del mattino dello stesso giorno. Nelle modalità "vigiliare" e "dedicato" restano escluse le messe feriali della fascia serale, sostituite dalla prefestiva.
+- Se la prefestiva non va mostrata (giorno oltre la finestra delle prefestive, oppure modalità "nessuna messa prefestiva") il giorno resta un normale giorno feriale, con le sue messe, invece di sparire dall'elenco.
+
+## [1.3.37] - com_messe 1.3.36 / mod_messe 1.1.17 / pkg_messe 1.3.37
+- Fix: in un giorno con una celebrazione speciale in modalità "Aggiungi" il tipo del giorno veniva deciso solo dal giorno della settimana. Una domenica perdeva quindi il proprio nome (es. "II Domenica di Avvento") e una solennità infrasettimanale (es. Natale di giovedì) mostrava gli orari feriali invece di quelli festivi. Ora tipo e nome del giorno sono decisi come sempre e la modalità "Aggiungi" esclude soltanto la prefestiva automatica (caso del 24 dicembre, invariato).
+- Nuove etichette per il rito romano: **Nostro Signore Gesù Cristo Re dell'Universo**, **Santissima Trinità**, **II Domenica di Pasqua — Divina Misericordia**.
+
+## [1.3.36] - com_messe 1.3.35 / mod_messe 1.1.16 / pkg_messe 1.3.36
+- Fix: una messa feriale con il sabato tra i "Giorni" (es. 08:30 da lunedì a sabato) non veniva mai mostrata di sabato, perché il sabato usava solo gli orari vigiliari. Di conseguenza la "Prossima Santa Messa" del venerdì sera risultava il sabato alle 18:30 invece che alle 08:30, pur comparendo "Sabato" nell'elenco delle messe feriali. Ora, in un sabato normale (senza solennità), le messe feriali che includono il sabato vengono mostrate come feriali, rispettando i periodi stagionali del feriale (sopprimi / sostituisci). Gli orari feriali senza "Giorni" indicati continuano a non comparire di sabato. Corretto sia nel componente sia nel modulo.
+
+## [1.3.35] - com_messe 1.3.34 / mod_messe 1.1.15 / pkg_messe 1.3.35
+- Fix: salvando una chiesa con una nota/avviso compariva l'errore `insertObject(): Argument #2 ($object) could not be passed by reference` (introdotto nella 1.3.34). `insertObject()` riceve l'oggetto per riferimento e va chiamato con una variabile, non con un'espressione. Verificato con un database simulato che impone la stessa firma del driver Joomla.
+
+## [1.3.34] - com_messe 1.3.33 / mod_messe 1.1.15 / pkg_messe 1.3.34
+- **Nuova funzione "Note e avvisi per data"** per ogni chiesa (es. "le messe delle 11.00 e 17.30 di lunedì sono sospese"). Ogni nota ha una data, una data finale opzionale per coprire più giorni consecutivi, un testo e un'opzione di pubblicazione. L'avviso compare nel componente e nel modulo, in evidenza sopra gli orari, **dalla domenica della settimana (domenica-sabato) che contiene la data fino all'ultima messa dell'ultimo giorno indicato**; se quel giorno non risultano messe in elenco, resta visibile fino alle 23:59. Dopo la scadenza sparisce dal sito ma resta in amministrazione, segnato come "scaduta". Rispetta la modalità Test. Nuova tabella `messe_note`, creata automaticamente all'installazione e all'aggiornamento.
+
+## [1.3.33] - com_messe 1.3.32 / mod_messe 1.1.14 / pkg_messe 1.3.33
+- Hardening validazione input: negli orari sostitutivi dei periodi stagionali l'etichetta viene ora ripulita con `strip_tags`, ora e minuti sono limitati a 0-23 / 0-59 e i giorni a 0-6 (come già avveniva per orari ed eccezioni). Il nome del periodo viene ripulito con `strip_tags` anche nel model. L'output era già escapato, quindi si tratta di una correzione di coerenza e robustezza.
+
+## [1.3.32] - com_messe 1.3.31 / mod_messe 1.1.14 / pkg_messe 1.3.32
+- Fix modalità Test: il fuso orario `Europe/Rome` viene impostato esplicitamente prima di interpretare la data di test con `strtotime()`, sia nella voce di menu del componente sia nel modulo, evitando scarti di ore tra l'orario inserito e quello visualizzato.
+
+## [1.3.31] - com_messe 1.3.30 / mod_messe 1.1.13 / pkg_messe 1.3.31
+- Sostituito lo sfondo semi-trasparente (`rgba` con alpha 0.1) del badge rito con un colore solido equivalente, in tutti e tre i punti in cui compare (componente frontend, modulo, lista chiese backend): `#e7fafe` per il rito Ambrosiano, `#f0f1f2` per il rito Romano. Nessuna differenza visiva percepibile, ma elimina i falsi allarmi di alcuni strumenti di verifica del contrasto che non calcolano correttamente la sovrapposizione (compositing) di sfondi semi-trasparenti, leggendo il colore come se fosse al 100% di opacità.
+
 ## [1.3.30] - com_messe / pkg_messe
 - Fix accessibilità/contrasto colori: il badge del rito Ambrosiano nella lista chiese del backend usava le classi Bootstrap generiche `bg-info text-dark`, il cui aspetto reale dipende dalle variabili CSS del template di amministrazione — su alcuni temi il contrasto risultava scarso. Sostituito con colori fissi espliciti, identici a quelli già usati nel badge del frontend e del modulo. Corretta anche l'assenza dell'import della classe `Text` (il testo del badge era hardcoded in italiano, non tradotto).
 

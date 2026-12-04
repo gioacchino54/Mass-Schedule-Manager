@@ -42,12 +42,27 @@ $now      = ($testMode && !empty($testDate)) ? (int) strtotime($testDate) : time
             font-weight:600;
             border:1px solid <?= $chiesa->rito === 'ambrosiano' ? '#0dcaf0' : '#6c757d' ?>;
             color:<?= $chiesa->rito === 'ambrosiano' ? '#06748b' : '#495057' ?>;
-            background:<?= $chiesa->rito === 'ambrosiano' ? 'rgba(13,202,240,0.1)' : 'rgba(108,117,125,0.1)' ?>;
+            background:<?= $chiesa->rito === 'ambrosiano' ? '#e7fafe' : '#f0f1f2' ?>;
         ">
         <?= Text::_($chiesa->rito === 'ambrosiano' ? 'COM_MESSE_RITO_AMBROSIANO' : 'COM_MESSE_RITO_ROMANO') ?>
     </span>
     <div class="mb-2"></div>
     <?php endif; ?>
+
+    <?php foreach ($orari['note'] ?? [] as $nota) :
+        $dataA = ($giorni[(int) date('w', $nota['ts_inizio'])] ?? '') . ' ' . date('d/m/Y', $nota['ts_inizio']);
+        if ($nota['ts_fine'] > $nota['ts_inizio']) {
+            $dataB  = ($giorni[(int) date('w', $nota['ts_fine'])] ?? '') . ' ' . date('d/m/Y', $nota['ts_fine']);
+            $quando = Text::sprintf('COM_MESSE_AVVISO_DAL_AL', $dataA, $dataB);
+        } else {
+            $quando = $dataA;
+        } ?>
+    <div class="mod-messe-nota mb-2 small" role="note"
+         style="background:#fff3cd;border:1px solid #e0b84c;border-left:5px solid #b58105;color:#4d3b02;border-radius:6px;padding:8px 12px;">
+        <div class="fw-bold mb-1">📢 <?= Text::_('COM_MESSE_AVVISO') ?> — <?= htmlspecialchars($quando) ?></div>
+        <div><?= nl2br(htmlspecialchars($nota['testo'])) ?></div>
+    </div>
+    <?php endforeach; ?>
 
     <?php if ($showNextMass && !empty($orari['prossima'])) :
         $p = $orari['prossima']; ?>

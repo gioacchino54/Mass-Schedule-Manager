@@ -51,12 +51,28 @@ function renderOrariChiesa(object $c, array $orari, array $gruppi): void
                     font-weight:600;
                     border:1px solid <?= in_array($c->rito, ['romano','ambrosiano']) ? ($c->rito === 'ambrosiano' ? '#0dcaf0' : '#6c757d') : '#6c757d' ?>;
                     color:<?= $c->rito === 'ambrosiano' ? '#06748b' : '#495057' ?>;
-                    background:<?= $c->rito === 'ambrosiano' ? 'rgba(13,202,240,0.1)' : 'rgba(108,117,125,0.1)' ?>;
+                    background:<?= $c->rito === 'ambrosiano' ? '#e7fafe' : '#f0f1f2' ?>;
                 ">
                     <?= \Joomla\CMS\Language\Text::_($c->rito === 'ambrosiano' ? 'COM_MESSE_RITO_AMBROSIANO' : 'COM_MESSE_RITO_ROMANO') ?>
                 </span>
         </div>
     </div>
+
+    <!-- Note / avvisi per data -->
+    <?php foreach ($orari['note'] ?? [] as $nota) :
+        $dataA = ($giorni[(int) date('w', $nota['ts_inizio'])] ?? '') . ' ' . date('d/m/Y', $nota['ts_inizio']);
+        if ($nota['ts_fine'] > $nota['ts_inizio']) {
+            $dataB  = ($giorni[(int) date('w', $nota['ts_fine'])] ?? '') . ' ' . date('d/m/Y', $nota['ts_fine']);
+            $quando = \Joomla\CMS\Language\Text::sprintf('COM_MESSE_AVVISO_DAL_AL', $dataA, $dataB);
+        } else {
+            $quando = $dataA;
+        } ?>
+    <div class="messe-nota mb-3" role="note"
+         style="background:#fff3cd;border:1px solid #e0b84c;border-left:5px solid #b58105;color:#4d3b02;border-radius:6px;padding:10px 14px;">
+        <div class="fw-bold mb-1">📢 <?= \Joomla\CMS\Language\Text::_('COM_MESSE_AVVISO') ?> — <?= htmlspecialchars($quando) ?></div>
+        <div><?= nl2br(htmlspecialchars($nota['testo'])) ?></div>
+    </div>
+    <?php endforeach; ?>
 
     <!-- Prossima messa - stile card chiaro -->
     <?php if (!empty($orari['prossima'])) :

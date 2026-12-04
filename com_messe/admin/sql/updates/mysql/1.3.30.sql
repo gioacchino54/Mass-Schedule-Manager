@@ -1,0 +1,11 @@
+-- Gestione Orari Messe by Gioacchino Cipriano
+-- Update 1.3.30 (com_messe) / 1.1.13 (mod_messe) — Sostituito lo sfondo
+-- semi-trasparente (rgba con alpha 0.1) del badge rito con un colore
+-- solido equivalente, in tutti e tre i punti in cui compare (componente
+-- frontend, modulo, lista chiese backend): #e7fafe per il rito
+-- Ambrosiano, #f0f1f2 per il rito Romano. Nessuna differenza visiva
+-- percepibile, ma elimina i falsi allarmi di alcuni strumenti di
+-- verifica del contrasto che non calcolano correttamente la
+-- sovrapposizione (compositing) di sfondi semi-trasparenti, leggendo il
+-- colore come se fosse al 100% di opacità.
+SELECT 1;
